@@ -1,0 +1,3 @@
+'use strict';
+// Written by pictures/build.mjs from pictures/roll.json. Change it there.
+const ROLL = {"about":"رولِ باز شده‌ی توری در خودِ صفحه. اندازه‌ها واحدِ نقاشی است، نه سانت.","view":[0,12,358,194],"left":16,"bottom":146,"perCentimetre":0.56,"cloth":{"length":222,"color":"#f7f5ea","line":"#8d8973","thread":"#8d8973"},"piece":{"color":"#ffd9bd","longest":184,"shortest":5},"tube":{"width":38,"edge":"#8d8973","shades":{"0":"#bdb9a4","1":"#a39f89",".35":"#fbfaf3",".7":"#dedbc9"},"top":"#ece9da","hole":"#6f6b57"},"width":{"text":"عرض","unit":"متر","color":"#1d2b63"},"length":{"text":"طول","empty":"طول، هر چقدر بخوای","color":"#a83a00"},"markThickness":2.6};
