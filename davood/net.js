@@ -6,14 +6,16 @@ const NET = {
   on: false, state: '', rev: 0, line: [], busy: false, fails: 0, quiet: 0,
   key: (() => { const k = 'paint-shop.key.' + SITE; return {get() { try { return sessionStorage.getItem(k) || localStorage.getItem(k) || ''; } catch { return NET.mem || ''; } }, set(v, stay) { NET.mem = v; try { localStorage.removeItem(k); sessionStorage.removeItem(k); if (v) (stay ? localStorage : sessionStorage).setItem(k, v); } catch { /* private window */ } }}; })(),
   async call(op, args = [], id) {
-    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
-    try { const r = await fetch(SERVER, {method: 'POST', body: JSON.stringify({op, args, id, key: NET.key.get(), site: SITE, rev: NET.rev}), signal: stop.signal, redirect: 'follow', credentials: 'omit'}); if (!r.ok) throw Error(r.status); const j = await r.json(); NET.fails = 0; if (NET.state === 'lost') NET.state = 'ok'; return j; }
+    const key = NET.key.get(), stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+    try { const r = await fetch(SERVER, {method: 'POST', body: JSON.stringify({op, args, id, key, site: SITE, rev: NET.rev}), signal: stop.signal, redirect: 'follow', credentials: 'omit'}); if (!r.ok) throw Error(r.status); const j = await r.json(); NET.fails = 0; if (NET.state === 'lost') NET.state = 'ok';
+      // The real server takes a second or two. A look that was asked before somebody signed in or out must not undo it when it comes back after.
+      return op === 'look' && key !== NET.key.get() ? {same: true} : j; }
     catch (e) { NET.fails++; if (NET.on && NET.fails > 1) NET.state = 'lost'; throw e; } finally { clearTimeout(t); }
   },
   // Takes what the server says as the truth, unless something of ours is still on its way. A press that can still be taken back stays here.
   take(j) {
     if (j.no === 'sign') { NET.key.set(''); if (SITE === 'customer') { if (U.who) Object.assign(U, {who: null, view: 'list', guest: false, sign: 'in'}); } else NET.state = 'code'; }
-    if (!j.view || NET.line.length) return; const v = j.view, old = S?.pend || []; NET.rev = j.rev; v.offset = v.now - Date.now(); v.pend = old.filter(p => p.due > Date.now() - 60000); S = v; applyPrices(); DB.write(S);
+    if (!j.view || NET.line.length) return; const v = j.view, old = S?.pend || []; NET.rev = j.rev; v.offset = v.now - Date.now(); v.pend = old.filter(p => p.due > Date.now() - 60000); S = v; if (SITE === 'customer' && !U.who && v.people[0] && NET.key.get()) U.who = v.people[0].id; applyPrices(); DB.write(S);
   },
   async flush() {
     if (NET.busy) { setTimeout(NET.flush, 300); return; } if (!NET.line.length) return; NET.busy = true;
@@ -32,7 +34,7 @@ const NET = {
   async begin() {
     if (!SERVER || !LONE) return; const lone = KEY; KEY = 'paint-shop.net.' + SITE; const seen = DB.read(); if (seen?.v !== VERSION) NET.state = 'first';
     if (seen?.v === VERSION) NET.join(); else draw0();
-    try { const j = await Promise.race([NET.call('look'), new Promise((_, no) => setTimeout(() => no(Error('late')), 9000))]); if (!NET.on) NET.join(); if (NET.state !== 'code') NET.state = 'ok'; NET.take(j); }
+    try { const j = await Promise.race([NET.call('look'), new Promise((_, no) => setTimeout(() => no(Error('late')), 15000))]); if (!NET.on) NET.join(); if (NET.state !== 'code') NET.state = 'ok'; NET.take(j); }
     catch { if (!NET.on) { KEY = lone; NET.state = 'alone'; } else NET.state = 'lost'; }
   },
   join() { NET.on = true; SHARED = 'here'; ask1 = (by, op, args) => { const r = LATER.includes(op) ? true : serve(by, op, args); if (r !== false) { NET.line.push({op, args: JSON.parse(JSON.stringify(args)), id: NET.id()}); setTimeout(NET.flush, 0); } return r; }; }
